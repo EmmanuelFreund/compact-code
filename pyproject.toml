@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "compact-code"
+version = "0.1.0"
+description = "Dense Python for AI agents, readable view for humans. Same logic, ~30-55% fewer tokens."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Emmanuel Freund", email = "freund.emmanuel@gmail.com" }]
+keywords = ["llm", "tokens", "claude", "agents", "ast", "minify"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Code Generators",
+]
+
+[project.optional-dependencies]
+exact = ["tiktoken>=0.5"]
+
+[project.scripts]
+compact-code = "compact_code.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/compact_code"]
