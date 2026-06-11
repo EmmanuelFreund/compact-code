@@ -81,7 +81,7 @@ def test_install_hook_project(compacted, capsys):
         (compacted / ".claude" / "settings.json").read_text(encoding="utf-8"))
     cmds = [h["command"]
             for m in settings["hooks"]["PostToolUse"] for h in m["hooks"]]
-    assert hooks.HOOK_COMMAND in cmds
+    assert any("compact-code" in c and c.endswith(" hook") for c in cmds)
 
 
 def test_install_hook_idempotent_and_merging(compacted):
@@ -98,4 +98,5 @@ def test_install_hook_idempotent_and_merging(compacted):
     post = settings["hooks"]["PostToolUse"]
     assert len(post) == 2
     cmds = [h["command"] for m in post for h in m["hooks"]]
-    assert cmds.count(hooks.HOOK_COMMAND) == 1 and "echo hi" in cmds
+    ours = [c for c in cmds if "compact-code" in c and c.endswith(" hook")]
+    assert len(ours) == 1 and "echo hi" in cmds

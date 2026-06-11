@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "compact-code"
-version = "0.2.0"
+version = "0.2.1"
 description = "Dense Python for AI agents, readable view for humans. Same logic, ~30-55% fewer tokens."
 readme = "README.md"
 requires-python = ">=3.9"
