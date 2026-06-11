@@ -6,7 +6,7 @@ import json
 import os
 import sys
 
-from . import compactor, expand, tokens
+from . import compactor, expand, hooks, ledger, tokens
 
 MANIFEST = ".compact-code.json"
 EXCLUDED_DIRS = {
@@ -115,8 +115,40 @@ def cmd_stats(args):
     print(f"Codebase: {before:,} -> {after:,} tokens ({pct:.1f}% smaller, {len(files)} files)")
     print(f"Every full read of this codebase by your agent now saves "
           f"{saved:,} tokens (~${dollars:.2f} at ${args.price}/Mtok input).")
+    led = manifest.get("ledger")
+    if led and led.get("reads"):
+        led_saved = int(led["tokens_saved"])
+        led_dollars = led_saved / 1_000_000 * args.price
+        print(f"Agent savings so far: {led['reads']:,} reads of compacted files, "
+              f"{led_saved:,} tokens saved (~${led_dollars:.2f}).")
+    else:
+        print("No agent reads recorded yet. Run `compact-code install-hook` to start "
+              "counting real savings (Claude Code).")
     print("Sessions that read a lot of code (exploration, onboarding, refactors) "
           "benefit the most; surgical one-file fixes benefit little.")
+    return 0
+
+
+def cmd_hook(args):
+    try:
+        payload = json.load(sys.stdin)
+        tool_input = payload.get("tool_input", {})
+        path = tool_input.get("file_path")
+        if path and path.endswith(".py"):
+            ledger.record_read(path, limit=tool_input.get("limit"))
+    except Exception:
+        pass
+    return 0
+
+
+def cmd_install_hook(args):
+    path, installed = hooks.install(project=args.project)
+    if installed:
+        print(f"Hook installed in {path}.")
+        print("Claude Code will now credit real savings on every read of a "
+              "compacted file. Restart Claude Code (or open /hooks) to activate.")
+    else:
+        print(f"Hook already installed in {path}.")
     return 0
 
 
@@ -144,6 +176,15 @@ def main(argv=None):
     p.add_argument("--price", type=float, default=DEFAULT_PRICE_PER_MTOK,
                    help="USD per million input tokens (default: 3.0)")
     p.set_defaults(func=cmd_stats)
+
+    p = sub.add_parser("hook", help="(internal) Claude Code PostToolUse hook, reads JSON on stdin")
+    p.set_defaults(func=cmd_hook)
+
+    p = sub.add_parser("install-hook",
+                       help="install the Claude Code hook that counts real savings")
+    p.add_argument("--project", action="store_true",
+                   help="install in ./.claude/settings.json instead of ~/.claude/settings.json")
+    p.set_defaults(func=cmd_install_hook)
 
     args = parser.parse_args(argv)
     return args.func(args)

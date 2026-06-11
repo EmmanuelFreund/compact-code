@@ -43,9 +43,21 @@ Codebase density gain: -19% to -41% tokens depending on the project (less if doc
 | `compact-code compact --check` | dry run: report savings without writing |
 | `compact-code compact --keep-docstrings` | keep docstrings (use when they are functional: CLI help text, doctests, flit) |
 | `compact-code expand <file>` | print a readable 4-space-indented view (`--write` to rewrite in place) |
-| `compact-code stats` | tokens and $ saved per full codebase read |
+| `compact-code stats` | tokens and $ saved: per full read + cumulative real agent reads |
+| `compact-code install-hook` | install a Claude Code hook that counts **real** savings on every agent read (`--project` for project-level) |
 
 Install `compact-code[exact]` for exact token counts (tiktoken).
+
+## The live savings counter
+
+```
+compact-code install-hook    # one-time, hooks into Claude Code
+# ... let your agent work ...
+compact-code stats
+# Agent savings so far: 142 reads of compacted files, 87,310 tokens saved (~$0.26).
+```
+
+The hook fires on every `Read` Claude Code performs; if the file is in this project's compaction manifest, the per-file saving (prorated for partial reads) is credited to a local ledger. No network, no telemetry — everything stays in `.compact-code.json`.
 
 ## The honest fine print
 
