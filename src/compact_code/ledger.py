@@ -19,6 +19,27 @@ def find_manifest(start_dir):
         current = parent
 
 
+def record_compaction(file_path, before, after):
+    """Refresh a file's before/after token counts in its project manifest.
+
+    Used by the compact-on-write hook so later reads get credited. Returns
+    True if a manifest was found and updated, False otherwise (the file is not
+    inside a compact-code project).
+    """
+    file_path = os.path.abspath(file_path)
+    manifest_path = find_manifest(os.path.dirname(file_path))
+    if manifest_path is None:
+        return False
+    with open(manifest_path, encoding="utf-8") as f:
+        manifest = json.load(f)
+    root = os.path.dirname(manifest_path)
+    key = os.path.relpath(file_path, root).replace("\\", "/")
+    manifest.setdefault("files", {})[key] = {"before": before, "after": after}
+    with open(manifest_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(manifest, f, indent=1)
+    return True
+
+
 def record_read(file_path, limit=None):
     """Credit the savings of one agent read of file_path, if it was compacted.
 

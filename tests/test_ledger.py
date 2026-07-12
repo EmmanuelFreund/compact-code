@@ -67,6 +67,89 @@ def test_hook_command_survives_garbage(compacted, monkeypatch):
     assert cli.main(["hook"]) == 0
 
 
+def _write_hook(monkeypatch, path, tool_name="Write"):
+    payload = {"tool_name": tool_name, "tool_input": {"file_path": str(path)}}
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload)))
+    return cli.main(["hook"])
+
+
+def test_hook_compacts_on_write(compacted, monkeypatch):
+    target = compacted / "pkg" / "new.py"
+    target.write_text(SRC, encoding="utf-8")  # the agent just wrote normal Python
+    assert _write_hook(monkeypatch, target) == 0
+    out = target.read_text(encoding="utf-8")
+    assert "comment" not in out and "Doubles" not in out  # compacted in place
+    manifest = json.loads((compacted / cli.MANIFEST).read_text(encoding="utf-8"))
+    assert any(p.endswith("new.py") for p in manifest["files"])
+
+
+def test_hook_write_on_edit_tool(compacted, monkeypatch):
+    target = compacted / "pkg" / "edited.py"
+    target.write_text(SRC, encoding="utf-8")
+    assert _write_hook(monkeypatch, target, tool_name="Edit") == 0
+    assert "# comment" not in target.read_text(encoding="utf-8")
+
+
+def test_hook_write_outside_project_is_noop(tmp_path, monkeypatch):
+    target = tmp_path / "loose.py"   # no manifest anywhere above
+    target.write_text(SRC, encoding="utf-8")
+    assert _write_hook(monkeypatch, target) == 0
+    assert target.read_text(encoding="utf-8") == SRC
+
+
+def test_hook_write_skips_excluded_dirs(compacted, monkeypatch):
+    venv = compacted / ".venv" / "lib"
+    venv.mkdir(parents=True)
+    target = venv / "junk.py"
+    target.write_text(SRC, encoding="utf-8")
+    assert _write_hook(monkeypatch, target) == 0
+    assert target.read_text(encoding="utf-8") == SRC
+
+
+def test_hook_write_invalid_syntax_is_noop(compacted, monkeypatch):
+    target = compacted / "pkg" / "broken.py"
+    target.write_text("def f(:\n", encoding="utf-8")
+    assert _write_hook(monkeypatch, target) == 0
+    assert target.read_text(encoding="utf-8") == "def f(:\n"
+
+
+def test_hook_write_idempotent(compacted, monkeypatch):
+    target = compacted / "pkg" / "twice.py"
+    target.write_text(SRC, encoding="utf-8")
+    _write_hook(monkeypatch, target)
+    once = target.read_text(encoding="utf-8")
+    _write_hook(monkeypatch, target)        # already compact -> unchanged
+    assert target.read_text(encoding="utf-8") == once
+
+
+def test_record_compaction_no_manifest(tmp_path):
+    f = tmp_path / "a.py"
+    f.write_text("x = 1\n", encoding="utf-8")
+    assert ledger.record_compaction(str(f), 10, 5) is False
+
+
+def test_install_hook_matcher_covers_write(compacted):
+    cli.main(["install-hook", "--project"])
+    settings = json.loads(
+        (compacted / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    matchers = [m["matcher"] for m in settings["hooks"]["PostToolUse"]
+                if any("compact-code" in h["command"] for h in m["hooks"])]
+    assert matchers and "Write" in matchers[0] and "Read" in matchers[0]
+
+
+def test_install_hook_upgrades_legacy_read_only(compacted):
+    claude = compacted / ".claude"
+    claude.mkdir()
+    legacy = {"hooks": {"PostToolUse": [
+        {"matcher": "Read",
+         "hooks": [{"type": "command", "command": "compact-code hook"}]}]}}
+    (claude / "settings.json").write_text(json.dumps(legacy), encoding="utf-8")
+    assert cli.main(["install-hook", "--project"]) == 0
+    settings = json.loads((claude / "settings.json").read_text(encoding="utf-8"))
+    post = settings["hooks"]["PostToolUse"]
+    assert len(post) == 1 and "Write" in post[0]["matcher"]
+
+
 def test_stats_shows_cumulative(compacted, capsys):
     ledger.record_read(str(compacted / "pkg" / "mod.py"))
     capsys.readouterr()

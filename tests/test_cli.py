@@ -67,6 +67,24 @@ def test_expand_stdout(project, capsys):
     assert "    return x * 2" in out
 
 
+def test_compact_exact_uses_claude_counter(project, monkeypatch, capsys):
+    from compact_code import tokens
+    monkeypatch.setattr(tokens, "count_claude", lambda text, model=None: len(text))
+    assert cli.main(["compact", "--check", "--exact"]) == 0
+    out = capsys.readouterr().out
+    assert "exact, Claude tokenizer" in out
+
+
+def test_compact_exact_fails_cleanly_without_sdk(project, monkeypatch, capsys):
+    from compact_code import tokens
+
+    def boom(text, model=None):
+        raise RuntimeError("anthropic not installed")
+    monkeypatch.setattr(tokens, "count_claude", boom)
+    assert cli.main(["compact", "--check", "--exact"]) == 1
+    assert "--exact unavailable" in capsys.readouterr().out
+
+
 def test_entry_point_runs():
     result = subprocess.run(
         [sys.executable, "-m", "compact_code.cli", "--help"],

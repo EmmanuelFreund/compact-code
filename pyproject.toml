@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "compact-code"
-version = "0.2.1"
-description = "Dense Python for AI agents, readable view for humans. Same logic, ~30-55% fewer tokens."
+version = "0.6.0"
+description = "Dense Python for AI agents. Same behavior, ~30% fewer tokens (AST-safe, validated on Claude's tokenizer)."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
@@ -26,6 +26,7 @@ Issues = "https://github.com/EmmanuelFreund/compact-code/issues"
 
 [project.optional-dependencies]
 exact = ["tiktoken>=0.5"]
+exact-claude = ["anthropic>=0.40"]
 
 [project.scripts]
 compact-code = "compact_code.cli:main"

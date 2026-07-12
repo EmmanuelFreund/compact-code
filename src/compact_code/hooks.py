@@ -5,6 +5,8 @@ import os
 import shutil
 
 HOOK_COMMAND = "compact-code hook"
+# Read = credit savings; Write/Edit/MultiEdit = compact what the agent wrote.
+MATCHER = "Write|Edit|MultiEdit|Read"
 
 
 def _hook_command():
@@ -22,9 +24,12 @@ def settings_path(project=False):
 
 
 def install(project=False):
-    """Merge the PostToolUse/Read hook into Claude Code settings.
+    """Merge the PostToolUse hook into Claude Code settings.
 
-    Returns (path, installed) — installed is False if it was already there.
+    The hook fires on Read (credit savings) and Write/Edit/MultiEdit (compact
+    what the agent wrote). Returns (path, changed) — changed is False if it was
+    already present with the right matcher, True if it was added or upgraded
+    (an older Read-only install is migrated to the full matcher).
     """
     path = settings_path(project)
     settings = {}
@@ -38,12 +43,20 @@ def install(project=False):
         for hook in matcher.get("hooks", []):
             cmd = hook.get("command", "")
             if "compact-code" in cmd and cmd.endswith(" hook"):
-                return path, False
+                if matcher.get("matcher") == MATCHER:
+                    return path, False
+                matcher["matcher"] = MATCHER  # migrate old Read-only install
+                _write(path, settings)
+                return path, True
     post.append({
-        "matcher": "Read",
+        "matcher": MATCHER,
         "hooks": [{"type": "command", "command": _hook_command()}],
     })
+    _write(path, settings)
+    return path, True
+
+
+def _write(path, settings):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(settings, f, indent=2)
-    return path, True

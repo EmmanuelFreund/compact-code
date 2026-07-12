@@ -5,6 +5,20 @@ import pytest
 
 from compact_code import compact_source, expand_source, verify_equivalence
 
+def test_expand_keeps_decorator_attached_to_class():
+    src = "@dataclass\nclass A:\n x: int\n"
+    out = expand_source(src)
+    assert "@dataclass\n\n" not in out      # no blank line right after the decorator
+    assert "@dataclass\nclass A:" in out
+
+
+def test_expand_keeps_decorator_attached_to_method():
+    src = "class A:\n @property\n def x(self):\n  return 1\n"
+    out = expand_source(src)
+    assert "    @property\n\n" not in out
+    assert "    @property\n    def x(self):" in out
+
+
 SAMPLE = textwrap.dedent('''
     """Module docstring."""
     import math
